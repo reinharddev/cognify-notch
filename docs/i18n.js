@@ -96,7 +96,11 @@ window.I18N = (() => {
     'hero.tryTouch': 'Tap the notch on this screen to try it.',
 
     // Fitur
-    'f.title': 'Eleven pages.<br>One notch.',
+    'f.tools': '<span class="tag"><i data-lucide="wrench"></i>Tools</span><h3>Small chores, one click.</h3><p>Keep your computer awake, copy text and scan QR codes from the screen, pick colors, mute the microphone, and lock the keyboard while you clean it. The notch also shows when your microphone or camera is in use.</p>',
+    'h.tools': '<b>How to use</b><ol><li>Open the Tools page.</li><li>Press the tool you need.</li></ol>',
+    'f.ai': '<span class="tag"><i data-lucide="sparkles"></i>Apple Intelligence</span><h3>Optional, Mac only.</h3><p>Suggestions for reminders, timers, tasks, and events from a plain sentence, processed on your Mac. Off by default; needs macOS 26, Apple silicon, and Apple Intelligence, and does not support Indonesian yet. Clipboard contents never go into the model.</p>',
+    'h.ai': '<b>How to use</b><ol><li>Turn it on in Settings.</li><li>Approve or dismiss each suggestion.</li></ol>',
+    'f.title': 'Twelve pages.<br>One notch.',
     'f.lead': 'Scroll slowly. The notch at the top changes to match the feature you are reading about. Everything in it is sample content, not your data.',
     'f.music': '<span class="tag"><i data-lucide="music"></i>Music</span><h3>Music from any app.</h3><p>Spotify, Apple Music, YouTube in your browser, VLC, and more. The album art sits on the left, and the equalizer on the right moves with the sound: low notes on the left, high notes on the right. On Windows, the equalizer follows the loudness.</p>',
     'h.music': '<b>How to use</b><ol><li>Play music as usual.</li><li>Point at the notch.</li><li>Play, pause, skip, shuffle, repeat, set the volume, or pick speakers and AirPods.</li></ol>',
