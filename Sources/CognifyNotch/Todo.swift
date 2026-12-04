@@ -270,6 +270,10 @@ struct TodoPanel: View {
     @State private var text = ""
     /// Pilihan waktu cepat yang dipilih (indeks `Self.options`); waktunya dihitung saat tugas ditambah.
     @State private var choice: Int?
+    /// Usulan waktu dari AI yang sudah disetujui.
+    @State private var aiDue: Date?
+    /// Tugas yang sedang dipecah; `steps` kosong selama model masih bekerja.
+    @State private var split: (task: UUID, steps: [String])?
     @FocusState private var focused: Bool
     @Environment(\.snapshot) private var snapshot
 
@@ -295,6 +299,7 @@ struct TodoPanel: View {
             list.notchCard(padding: Theme.Space.s)
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .onChange(of: text) { _ in aiDue = nil }
     }
 
     private var field: some View {
@@ -350,6 +355,8 @@ struct TodoPanel: View {
             if let when = due ?? parsed {
                 Label(L("Diingatkan ", "Reminder ") + Relative.long(when, allDay: false, now: Date()), systemImage: "bell.fill")
                     .font(.system(size: 10)).foregroundStyle(Color.accent)
+            } else if model.features.smart(model.features.aiReminders), !text.isEmpty {
+                AIReminderLine(text: text, accepted: $aiDue)
             }
         }
     }
@@ -370,15 +377,34 @@ struct TodoPanel: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 5) {
-            ForEach(todo.sorted) { item in TodoRow(item: item, todo: todo, now: model.now) }
+            if let split, !split.steps.isEmpty {
+                // Tugas aslinya tidak diubah.
+                AIProposal(title: "Suggested steps", lines: split.steps, accept: "Add steps",
+                           onAccept: { split.steps.forEach { todo.add($0, due: nil) }; self.split = nil },
+                           onDiscard: { self.split = nil })
+            }
+            ForEach(todo.sorted) { item in
+                TodoRow(item: item, todo: todo, now: model.now, splitting: split?.task == item.id && split?.steps.isEmpty == true,
+                        onSplit: model.features.smart(model.features.aiBreakdown) && !item.done ? { breakDown(item) } : nil)
+            }
             ForEach(todo.moodle) { task in CognifyTaskRow(task: task, now: model.now) }
         }
     }
 
     private func add() {
-        todo.add(text, due: due)
+        todo.add(text, due: due ?? TodoStore.parseDue(text) ?? aiDue)
         text = ""
         choice = nil
+    }
+
+    private func breakDown(_ item: TodoStore.Item) {
+        split = (item.id, [])
+        Task {
+            let steps = await AI.steps(for: item.text)
+            guard split?.task == item.id else { return }
+            split = steps.isEmpty ? nil : (item.id, steps)
+            if steps.isEmpty { model.show(.failed("Couldn't break that task down")) }
+        }
     }
 
     private static func at(_ hour: Int, tomorrow: Bool = false) -> Date? {
@@ -394,6 +420,8 @@ private struct TodoRow: View {
     let item: TodoStore.Item
     @ObservedObject var todo: TodoStore
     let now: Date
+    let splitting: Bool
+    let onSplit: (() -> Void)?
     @State private var hover = false
 
     var body: some View {
@@ -419,6 +447,12 @@ private struct TodoRow: View {
                     .lineLimit(1)
             } else if item.done {
                 Text(L("selesai", "done")).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.3))
+            }
+            if splitting {
+                AIThinking()
+            } else if hover, let onSplit {
+                Button(action: onSplit) { Image(systemName: "sparkles").font(.system(size: 10)) }
+                    .buttonStyle(.plain).foregroundStyle(.white.opacity(0.6)).help("Break down into steps")
             }
             if hover {
                 Button { todo.remove(item.id) } label: { Image(systemName: "trash").font(.system(size: 10)) }

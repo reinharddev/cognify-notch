@@ -14,10 +14,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var keywords: String {
         switch self {
         case .general: return "language login launch update version backup export import restore data"
-        case .appearance: return "theme background image color accent gradient shape size roundness liquid glass pack floating pill face style notch width lyric equalizer"
+        case .appearance: return "theme background image color accent gradient shape size roundness glow liquid glass pack floating pill face style notch width lyric equalizer"
         case .companion: return "face cogniface expression eyes blink mode reaction situation moment"
         case .behavior: return "open hide auto click hover delay screen shortcut keyboard"
-        case .features: return "music lyrics equalizer clipboard tasks water calculator camera mirror stopwatch alarm battery charger download headphone caps lock internet weather city location calendar"
+        case .features: return "music lyrics equalizer clipboard tasks water calculator camera mirror stopwatch alarm battery charger download headphone caps lock internet weather city location calendar apple intelligence ai reminder suggestion break down task note summary math"
         case .tabs: return "order tab page start"
         case .skins: return "desktop widget skin cogniface mimik"
         case .dock: return "dock taskbar bar apps floating clock pin icon link"
@@ -489,7 +489,7 @@ struct SettingsView: View {
         [
             [("Media", [\.media, \.lyrics, \.spectrum, \.lyricsWing]),
              ("Study", [\.calendar, \.todo, \.remindersSync, \.water, \.clockTools, \.calculator, \.voice]),
-             ("Tools", [\.clipboard, \.camera, \.micTest, \.shortcuts])],
+             ("Tools", [\.clipboard, \.camera, \.micTest, \.shortcuts, \.utilities, \.screenshotShelf, \.captureAlert])],
             [("System", [\.power, \.downloads, \.devices, \.keyboard, \.network, \.hud, \.appNotifications, \.hideFullscreen, \.hotkey])],
         ]
     }
@@ -503,7 +503,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var featuresPane: some View {
-        let known = featureColumns.flatMap { $0 }.flatMap(\.keys) + [\.companion, \.weather]
+        let known = featureColumns.flatMap { $0 }.flatMap(\.keys) + [\.companion, \.weather] + Self.aiKeys
         // Yang belum masuk kelompok mana pun tetap tampil.
         let rest = FeatureToggle.all.map { $0.key as KeyPath }.filter { !known.contains($0) }
         HStack(alignment: .top, spacing: Theme.Space.s) {
@@ -511,7 +511,25 @@ struct SettingsView: View {
             VStack(spacing: Theme.Space.m) {
                 ForEach(featureColumns[1], id: \.title) { featureCard($0) }
                 weatherCard
+                aiCard
                 if !rest.isEmpty { featureCard(("Other", rest)) }
+            }
+        }
+    }
+
+    private static let aiKeys: [KeyPath<NotchModel.Features, Bool>] = [\.ai, \.aiReminders, \.aiAlarms, \.aiBreakdown, \.aiNotes, \.aiMath, \.aiEvents, \.aiSummary, \.aiFileNames]
+
+    /// Tidak tampil di Mac yang tidak bisa menjalankannya (macOS lama, Intel).
+    @ViewBuilder private var aiCard: some View {
+        let status = AI.status
+        if status != .unsupported {
+            let note = status == .notEnabled ? "Turn on Apple Intelligence in System Settings to use these."
+                : status == .downloading ? "macOS is still downloading the model."
+                : "Works best in English. Indonesian isn't supported by the model."
+            SettingsCard("AI", note: note) {
+                ForEach(model.features.ai ? Self.aiKeys : [\.ai], id: \.self) { key in
+                    if let toggle = FeatureToggle.all.first(where: { $0.key == key }) { featureRow(toggle) }
+                }
             }
         }
     }
@@ -601,6 +619,8 @@ struct SettingsView: View {
         }
         .disabled(prefs.theme == .glass)
         SettingsCard("Shape and size") {
+            Toggle("Glow around the closed notch", isOn: $prefs.idleGlow)
+                .disabled(prefs.activeTheme == .glass)
             SliderRow(title: "Notch width", hint: "Only on displays without a hardware notch.", value: $prefs.notchWidth, range: 84...220, step: 2,
                       text: { "\(Int($0)) pt" }, standard: 116)
                 .disabled(model.physicalNotch || prefs.floatingStyle != .attached)

@@ -24,9 +24,13 @@
 	<string>Scheduled reminders are shown in Agenda. If To-do sync is on, tasks from the notch are also saved to your default Reminders list. Nothing is sent anywhere.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Scheduled reminders are shown in Agenda. If To-do sync is on, tasks from the notch are also saved to your default Reminders list. Nothing is sent anywhere.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>New screenshots saved here are added to the notch shelf when you turn that on. Nothing is sent anywhere.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>If your screenshots are saved here, new ones are added to the notch shelf when you turn that on. Nothing is sent anywhere.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Today's and tomorrow's Calendar events and Reminders are shown in the notch. Nothing is sent anywhere.</string>
+	<string>Today's and tomorrow's Calendar events and Reminders are shown in the notch, and events you approve are added to your calendar. Nothing is sent anywhere.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Today's and tomorrow's Calendar events and Reminders are shown in the notch. Nothing is sent anywhere.</string>
+	<string>Today's and tomorrow's Calendar events and Reminders are shown in the notch, and events you approve are added to your calendar. Nothing is sent anywhere.</string>
 </dict>
 </plist>

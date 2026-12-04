@@ -153,6 +153,7 @@ enum Snapshot {
             ("n-sayap-airpods", make { $0.state = NotchState(events: [], overdue: 0, processing: 0); $0.preview(notice: .audioConnected(name: "AirPods Pro milik Reinhard", battery: "L 80% R 75%")) }),
             ("o-sayap-baterai-lemah", make { $0.preview(notice: .lowBattery(percent: 10)) }),
             ("d-sayap-kecerahan", make { $0.preview(level: .brightness(0.35)) }),
+            ("t-tools", make(app: true) { $0.expanded = true; $0.preview(level: nil, features: all); $0.tab = .tools; $0.media.preview(song) }),
             ("e-tray", make { $0.expanded = true; $0.tab = .tray; $0.tray.preview(trayFiles) }),
             ("f-seret-pilih", make { $0.expanded = true; $0.dropTargeted = true }),
             ("g-cermin", make { $0.expanded = true; $0.tab = .mirror }),

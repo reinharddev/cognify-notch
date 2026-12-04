@@ -57,8 +57,8 @@ struct NotchRoot: View {
                 bodyShape.fill(Color.black)
                     .shadow(color: .black.opacity(glass ? 0 : model.expanded ? 0.45 : model.headMode ? 0.35 : 0), radius: model.headMode ? 6 : 16, y: model.headMode ? 2 : 6)
                     .opacity(glass ? 0 : 1)
-                    // Pendar tipis warna aksen saat tertutup.
-                    .shadow(color: Color.accent.opacity(model.expanded || glass || model.live == nil ? 0 : 0.35), radius: 8, y: 2)
+                    // Pendar tipis warna aksen saat tertutup (bila dinyalakan).
+                    .shadow(color: Color.accent.opacity(!model.prefs.idleGlow || model.expanded || glass || model.live == nil ? 0 : 0.35), radius: 8, y: 2)
                 // Latar kustom (warna, gradien, gambar): panel terbuka, notch melayang, dan notch diam (bila "Notch diam ikut tema" menyala).
                 if model.prefs.customBackgroundActive && (model.expanded || model.detached || model.prefs.idleThemed) && !model.headMode {
                     CustomBackground(prefs: model.prefs)
@@ -558,7 +558,7 @@ struct ExpandedView: View {
         switch model.tab {
         case .home: HomePanel(model: model, calendar: model.calendar)
         case .music: MusicPanel(model: model, media: model.media)
-        case .clock: ClockPanel(clock: model.clock)
+        case .clock: ClockPanel(clock: model.clock, smart: model.features.smart(model.features.aiAlarms))
         case .sky: SkyPanel(weather: model.weather)
         case .water: WaterPanel(water: model.water)
         case .todo: TodoPanel(model: model, todo: model.todo)
@@ -568,6 +568,7 @@ struct ExpandedView: View {
         case .timer: TimerPanel(timer: model.timer)
         case .mirror: MirrorPanel(camera: model.camera, mic: model.mic, showCamera: model.features.camera, showMic: model.features.micTest)
         case .shortcuts: ShortcutsPanel(model: model, shortcuts: model.shortcuts)
+        case .tools: ToolsPanel(model: model, awake: model.awake, capture: model.capture)
         case .cognify: CognifyPanel(model: model, hub: model.hub)
         }
     }
@@ -613,12 +614,14 @@ struct ExpandedView: View {
                         BatteryRing(battery: battery, ink: headInk)
                         LowPowerButton(on: model.lowPower, busy: model.lowPowerBusy, error: model.lowPowerError, ink: headInk) { model.toggleLowPower() }
                     }
-                    Text(Self.dateTime(model.now))
-                        .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(headInk.opacity(0.8))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // Ruang sempit: harinya dilepas lalu tanggalnya; jam tidak pernah terpotong.
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(["EEE d MMM  ", "d MMM  ", ""], id: \.self) { day in
+                            Text(Self.dateTime(model.now, day: day)).lineLimit(1).fixedSize()
+                        }
+                    }
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(headInk.opacity(0.8))
                     Button { model.onOpenSettings?() } label: {
                         Image(systemName: "gearshape.fill").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(headInk.opacity(0.8))
                     }
@@ -635,10 +638,10 @@ struct ExpandedView: View {
         }
     }
 
-    static func dateTime(_ date: Date) -> String {
+    static func dateTime(_ date: Date, day: String) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: Lang.english ? "en_US" : "id_ID")
-        f.dateFormat = Lang.english ? "EEE d MMM  h:mm" : "EEE d MMM  HH.mm"
+        f.dateFormat = day + (Lang.english ? "h:mm" : "HH.mm")
         return f.string(from: date)
     }
 }
@@ -839,6 +842,7 @@ struct AgendaList: View {
     @ObservedObject var calendar: CalendarFeed
     let rows: Int
     var compact = false
+    @State private var brief: String?
 
     private var entries: [AgendaEntry] {
         let cognify = model.appMode ? [] : (model.state?.events ?? []).map(AgendaEntry.cognify)
@@ -854,8 +858,16 @@ struct AgendaList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionLabel(text: model.features.calendar ? L("Agenda", "Agenda") : L("Berikutnya", "Up next")).padding(.bottom, 2)
-            if model.appMode && !model.features.calendar {
+            HStack(spacing: 6) {
+                SectionLabel(text: model.features.calendar ? L("Agenda", "Agenda") : L("Berikutnya", "Up next"))
+                if model.features.smart(model.features.aiSummary) { AIDayBrief(items: briefItems, text: $brief) }
+            }
+            .padding(.bottom, 2)
+            if let brief, model.features.smart(model.features.aiSummary) {
+                ScrollView {
+                    Text(brief).font(.system(size: 11.5)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 6)
+                }
+            } else if model.appMode && !model.features.calendar {
                 Placeholder(icon: "calendar", text: L("Nyalakan Kalender lewat ikon notch di menu bar", "Turn on Calendar from the notch icon in the menu bar"))
             } else if model.appMode && entries.isEmpty {
                 if calendar.access != .denied && calendar.reminderAccess != .denied {
@@ -890,6 +902,31 @@ struct AgendaList: View {
                 .padding(.leading, 6)
             }
         }
+    }
+}
+
+extension AgendaList {
+    /// Acara dan tugas sampai besok malam, berurutan menurut waktu; tugas tanpa tanggal di akhir.
+    func briefItems() -> [String] {
+        let now = model.now
+        let end = Calendar.current.date(byAdding: .day, value: 2, to: Calendar.current.startOfDay(for: now))!
+        var timed: [(date: Date, allDay: Bool, title: String)] = entries.map {
+            switch $0 {
+            case .cognify(let e): return (e.due, e.allDay, e.title)
+            case .calendar(let e): return (e.start, e.allDay, e.title)
+            }
+        }
+        var undated: [String] = []
+        if model.features.todo {
+            for item in model.todo.items where !item.done {
+                if let due = item.due { timed.append((due, false, item.text)) } else { undated.append(item.text) }
+            }
+            timed += model.todo.moodle.map { ($0.start, $0.allDay, $0.title) }
+        }
+        var seen = Set<String>()
+        let lines = timed.filter { $0.date < end && seen.insert($0.title).inserted }.sorted { $0.date < $1.date }
+            .map { "\(Relative.long($0.date, allDay: $0.allDay, now: now)): \($0.title)" }
+        return Array(lines.prefix(10)) + undated.prefix(3).map { "No date: \($0)" }
     }
 }
 
@@ -1051,7 +1088,7 @@ struct QuickNote: View {
         if let reminder {
             if reminder.isPast {
                 Label(L("Waktunya sudah lewat, pengingat tidak dibuat", "That time already passed, so no reminder"), systemImage: "clock.badge.exclamationmark")
-                    .font(.system(size: 10.5)).foregroundStyle(Color.orange).lineLimit(1)
+                    .font(.system(size: 10.5)).foregroundStyle(Color.orange).fixedSize(horizontal: false, vertical: true)
             } else {
                 Button { model.noteReminderOff.toggle() } label: {
                     let when = Relative.long(reminder.date, allDay: false, now: model.now) + (reminder.tentative ? "?" : "")
@@ -1127,6 +1164,10 @@ struct QuickNote: View {
                     .help(L("Klik buat salin hasilnya", "Click to copy the result"))
                 } else if reminder != nil {
                     reminderLine
+                } else if model.features.calculator, model.features.smart(model.features.aiMath), ModelMath.looksLikeMath(model.note) {
+                    AIMathLine(text: model.note, model: model)
+                } else if model.features.todo, model.features.smart(model.features.aiReminders), !model.note.isEmpty {
+                    AIReminderLine(text: model.note, accepted: $model.noteAIDue)
                 } else if !compact {
                     Text(model.savingNote ? L("Menyimpan…", "Saving…") : L("Tekan Enter buat simpan ke Catatan", "Press Enter to save to Notes")).font(.system(size: 10.5))
                 }
@@ -1146,7 +1187,10 @@ struct QuickNote: View {
             }
             .foregroundStyle(.white.opacity(0.5))
         }
-        .onChange(of: model.note) { if $0.isEmpty { model.noteReminderOff = false } }
+        .onChange(of: model.note) {
+            model.noteAIDue = nil
+            if $0.isEmpty { model.noteReminderOff = false }
+        }
         .task(id: model.note) {
             currencyResult = nil
             currencyFailed = false
@@ -1409,8 +1453,21 @@ struct NoteRow: View {
     @ObservedObject var notes: LocalNotes
     @ObservedObject var model: NotchModel
     @State private var hover = false
+    @State private var aiOpen = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            row
+            if aiOpen { AINoteActions(note: note, notes: notes, model: model) { aiOpen = false } }
+        }
+        .font(.system(size: 11.5))
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(RoundedRectangle(cornerRadius: Theme.Radius.item, style: .continuous).fill(Color.white.opacity(hover ? 0.1 : 0.06)))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.item, style: .continuous).strokeBorder(Theme.edge))
+        .notchHover { hover = $0 }
+    }
+
+    private var row: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.text).font(.system(size: 12)).lineLimit(2)
@@ -1418,6 +1475,10 @@ struct NoteRow: View {
             }
             Spacer(minLength: 8)
             if hover {
+                if model.features.smart(model.features.aiNotes) || model.features.smart(model.features.aiEvents) {
+                    Button { aiOpen.toggle() } label: { Image(systemName: "sparkles") }
+                        .buttonStyle(.plain).help("Apple Intelligence actions")
+                }
                 Button { notes.copy(note); model.show(.done(L("Catatan disalin", "Note copied"))) } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.plain).help(L("Salin", "Copy"))
                 if model.hub.linked {
@@ -1428,11 +1489,6 @@ struct NoteRow: View {
                     .buttonStyle(.plain).help(L("Hapus", "Delete"))
             }
         }
-        .font(.system(size: 11.5))
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(RoundedRectangle(cornerRadius: Theme.Radius.item, style: .continuous).fill(Color.white.opacity(hover ? 0.1 : 0.06)))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.item, style: .continuous).strokeBorder(Theme.edge))
-        .notchHover { hover = $0 }
     }
 
     static func format(_ date: Date) -> String {

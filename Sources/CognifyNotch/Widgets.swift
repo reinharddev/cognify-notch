@@ -116,6 +116,18 @@ final class CalendarFeed: ObservableObject {
         let meeting: String?
     }
 
+    /// Menyimpan acara yang sudah disetujui pengguna ke kalender bawaan.
+    func add(title: String, start: Date, duration: TimeInterval, allDay: Bool) -> Bool {
+        guard enabled, access == .granted, let target = store.defaultCalendarForNewEvents else { return false }
+        let event = EKEvent(eventStore: store)
+        event.calendar = target
+        event.title = title
+        event.isAllDay = allDay
+        event.startDate = start
+        event.endDate = allDay ? start : start.addingTimeInterval(duration)
+        return (try? store.save(event, span: .thisEvent)) != nil
+    }
+
     func load() {
         guard enabled else { return }
         let now = Date()

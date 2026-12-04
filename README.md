@@ -18,7 +18,15 @@ Cognify Notch adalah bagian dari Cognify, aplikasi catatan dan belajar berbasis 
 | Agenda & rapat | Acara hari ini dan besok dari app Kalender. Rapat Zoom, Google Meet, Teams, atau Webex punya tombol Gabung, dan notch terbuka sendiri 5 menit sebelum rapat mulai. |
 | Catatan cepat | Tulis satu baris, tekan Enter. Tersimpan di tab Catatan. Tombol mikrofon mengubah suara jadi teks di Mac ini. |
 | Clipboard | Teks, tautan, dan gambar yang terakhir di-copy; klik untuk copy lagi. Isi dari pengelola kata sandi dilewati. |
+| Apple Intelligence (opsional) | Usulan pengingat untuk kalimat seperti "after dinner", alarm dan timer dari satu kalimat, pecah tugas jadi langkah, aksi catatan (ringkas, judul, rapikan dikte, checklist, ambil tugas), hitungan berbentuk kalimat, acara kalender dari catatan, ringkasan hari di Agenda, dan usulan nama file di rak. Tidak ada yang tersimpan tanpa persetujuan. Mati sampai dinyalakan di Pengaturan > Features > AI. Butuh macOS 26, Apple silicon, dan Apple Intelligence; model bawaan macOS jalan di Mac ini. Bahasa Indonesia tidak didukung model. |
 | Tray | Seret file ke notch untuk diparkir sementara: seret keluar, AirDrop, ganti nama. File tetap di tempat aslinya. |
+| Jaga tetap menyala | Halaman Tools: layar dan Mac tidak tidur selama 30 menit, 1 jam, atau sampai dimatikan. Sisa waktunya tampil di notch. |
+| Teks dari layar | Halaman Tools, Copy text: blok area mana pun (video, gambar, PDF hasil pindai), teksnya masuk clipboard. Dikenali di Mac ini. Pemakaian pertama bisa memakan puluhan detik karena macOS menyiapkan modelnya; sesudahnya sekejap. |
+| Pengambil warna | Halaman Tools, Pick color: klik satu piksel, kode hex-nya masuk clipboard. |
+| Scan QR dari layar | Halaman Tools, Scan QR: blok kode QR di slide atau video, isinya tersalin dan ditampilkan. Tautannya tidak dibuka otomatis. |
+| Bersih-bersih keyboard | Halaman Tools, Clean keyboard: keyboard ditahan dan layar digelapkan. Keluar hanya dengan menahan tombol di layar; tidak ada batas waktu. Tombol daya tidak tertahan. |
+| Screenshot ke rak | Screenshot baru otomatis masuk Tray (file tetap di tempatnya; rak menyimpan 12 yang terbaru). Bawaan mati. |
+| Mikrofon & kamera dipakai | Notch tertutup menampilkan "Mic on", "Camera on", atau "Muted". Tombol Mute di halaman Tools membisukan input Mac untuk semua app; tombol bisu di Zoom atau Meet tidak ikut berubah. |
 | Timer belajar | Durasi bisa diatur (25/5, 50/10, 90/15, atau sendiri), jumlah sesi per hari. |
 | Cermin | Pratinjau kamera depan. Kamera hanya menyala saat tab Cermin dibuka dan tidak merekam. |
 | Pintasan | Jalankan Siri Shortcuts dengan satu klik. |
@@ -38,6 +46,9 @@ Pengaturan ada di ikon notch di menu bar: nyalakan atau matikan tiap fitur, buka
 | Kamera | Cermin | Cermin tidak tampil |
 | Audio dari app lain | Equalizer | Batang bergerak sebagai animasi biasa |
 | Mikrofon & Pengenalan Ucapan | Rekam suara | Tombol mikrofon menampilkan pesan izin |
+| Aksesibilitas | Bersih-bersih keyboard | Layar tidak digelapkan; notch meminta izinnya |
+| Rekam Layar | Teks dan QR dari layar | Copy text dan Scan QR menampilkan pesan izin; setelah diizinkan, buka ulang app |
+| Folder Desktop atau Documents | Screenshot ke rak (folder tujuan screenshot) | Screenshot tidak masuk rak |
 
 Suara hanya diubah menjadi tinggi batang di memori; tidak direkam, disimpan, atau dikirim.
 

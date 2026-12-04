@@ -64,4 +64,15 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory) // tanpa ikon Dock & menu
 let delegate = AppDelegate()
 app.delegate = delegate
+// Menunya tidak pernah tampil, tetapi tanpa ini ⌘C, ⌘V, ⌘X, ⌘A, dan ⌘Z tidak sampai ke kolom teks.
+let edit = NSMenu(title: "Edit")
+for (title, action, key) in [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"), ("Cut", "cut:", "x"),
+                             ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")] {
+    edit.addItem(withTitle: title, action: Selector((action)), keyEquivalent: key)
+}
+let editItem = NSMenuItem()
+editItem.submenu = edit
+let menu = NSMenu()
+menu.addItem(editItem)
+app.mainMenu = menu
 app.run()

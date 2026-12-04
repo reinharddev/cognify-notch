@@ -169,7 +169,7 @@ final class StudyTimer: ObservableObject {
 final class NotchModel: ObservableObject {
     /// Halaman panel terbuka (digeser dengan panah, titik, atau dua jari).
     enum Tab: String, CaseIterable {
-        case home, music, timer, clock, sky, water, todo, notes, clipboard, tray, mirror, shortcuts, cognify
+        case home, music, timer, clock, sky, water, todo, notes, clipboard, tray, mirror, shortcuts, tools, cognify
 
         var icon: String {
             switch self {
@@ -185,6 +185,7 @@ final class NotchModel: ObservableObject {
             case .timer: return "timer"
             case .mirror: return "person.crop.square"
             case .shortcuts: return "bolt.fill"
+            case .tools: return "wrench.and.screwdriver.fill"
             case .cognify: return "books.vertical.fill"
             }
         }
@@ -203,6 +204,7 @@ final class NotchModel: ObservableObject {
             case .timer: return "Pomodoro"
             case .mirror: return "Camera & Mic"
             case .shortcuts: return L("Pintasan", "Shortcuts")
+            case .tools: return L("Alat", "Tools")
             case .cognify: return "Cognify"
             }
         }
@@ -236,6 +238,22 @@ final class NotchModel: ObservableObject {
         var calculator = true // hitungan & konversi di catatan cepat
         var clockTools = true // halaman stopwatch & hitung mundur
         var appNotifications = false // notifikasi WhatsApp, Discord, dll di notch (perlu Akses Disk Penuh)
+        // Apple Intelligence: sakelar induk + per fitur, semuanya default mati.
+        var ai = false
+        var aiReminders = false
+        var aiAlarms = false
+        var aiBreakdown = false
+        var aiNotes = false
+        var aiMath = false
+        var aiEvents = false
+        var aiSummary = false
+        var aiFileNames = false
+        var utilities = true // halaman Tools: jaga menyala, teks dari layar, warna, bisu mikrofon
+        var screenshotShelf = false // screenshot baru masuk rak (perlu izin folder)
+        var captureAlert = true // tanda mikrofon/kamera sedang dipakai
+
+        /// Sakelar induk dan fiturnya menyala, dan model di Mac ini siap.
+        func smart(_ feature: Bool) -> Bool { ai && feature && AI.status == .ready }
     }
 
     /// Kartu kabar singkat di bawah notch (charger, AirPods, unduhan, Caps Lock, internet).
@@ -367,6 +385,9 @@ final class NotchModel: ObservableObject {
     let hub = CognifyHub()
     let clipboard = ClipboardHistory()
     let downloads = DownloadWatcher()
+    let awake = KeepAwake()
+    let capture = CaptureWatch()
+    let screenshots = ScreenshotWatcher()
     let voice = VoiceNote()
     let lyrics = LyricsService()
     let water = WaterTracker()
@@ -410,6 +431,7 @@ final class NotchModel: ObservableObject {
         for publisher in [timer.objectWillChange.eraseToAnyPublisher(), media.objectWillChange.eraseToAnyPublisher(),
                           tray.objectWillChange.eraseToAnyPublisher(), calendar.objectWillChange.eraseToAnyPublisher(),
                           notes.objectWillChange.eraseToAnyPublisher(), downloads.objectWillChange.eraseToAnyPublisher(),
+                          awake.objectWillChange.eraseToAnyPublisher(), capture.objectWillChange.eraseToAnyPublisher(),
                           clipboard.objectWillChange.eraseToAnyPublisher(), self.prefs.objectWillChange.eraseToAnyPublisher(),
                           lyrics.objectWillChange.eraseToAnyPublisher(), water.objectWillChange.eraseToAnyPublisher(),
                           todo.objectWillChange.eraseToAnyPublisher(), clock.objectWillChange.eraseToAnyPublisher(),
@@ -479,6 +501,11 @@ final class NotchModel: ObservableObject {
             DispatchQueue.main.async { self?.hotKey.choice = choice }
         }.store(in: &changes)
         hotKey.choice = self.prefs.hotKey
+        screenshots.onShot = { [weak self] url in
+            self?.tray.add([url])
+            self?.show(.done("Screenshot added to the shelf"))
+        }
+        screenshots.onDenied = { [weak self] in self?.show(.failed("Can't read the screenshot folder. Allow it in Privacy settings")) }
         downloads.onResult = { [weak self] outcome in
             switch outcome {
             case .done(let name): self?.showNotice(.downloadDone(name))
@@ -673,7 +700,7 @@ final class NotchModel: ObservableObject {
         }
         switch toast {
         case .working(let text)?: return Live(icon: "arrow.down.circle", text: text, tint: .accent)
-        case .done?: return Live(icon: "checkmark.circle.fill", text: L("Tersimpan", "Saved"), tint: .green)
+        case .done(let text)?: return Live(icon: "checkmark.circle.fill", text: text.hasSuffix("copied") ? L("Disalin", "Copied") : L("Tersimpan", "Saved"), tint: .green)
         case .failed?: return Live(icon: "exclamationmark.circle.fill", text: L("Gagal", "Failed"), tint: .orange)
         case .alert?: return Live(icon: "bell.fill", text: L("Sekarang", "Now"), tint: .accent)
         case nil: break
@@ -690,6 +717,13 @@ final class NotchModel: ObservableObject {
         var out: [Live] = []
         if voice.recording {
             out.append(Live(icon: "mic.fill", text: L("Merekam", "Recording"), tint: .red))
+        }
+        // Rekaman dan tes mikrofon milik notch sendiri tidak dihitung.
+        if features.captureAlert, !voice.recording, mic.state != .testing, mic.state != .recording,
+           capture.cameraInUse || capture.micInUse || capture.muted {
+            let camera = capture.cameraInUse
+            out.append(Live(icon: camera ? "video.fill" : capture.muted ? "mic.slash.fill" : "mic.fill",
+                            text: capture.muted ? "Muted" : camera ? "Camera on" : "Mic on", tint: camera ? .green : .orange))
         }
         if features.downloads, let download = downloads.active {
             out.append(Live(icon: "arrow.down.circle.fill", text: download.progressText, tint: .accent, title: download.name))
@@ -714,6 +748,9 @@ final class NotchModel: ObservableObject {
             } else {
                 out.append(Live(icon: "music.note", tint: .accent, media: true, title: songBanner, wideRight: false))
             }
+        }
+        if awake.active {
+            out.append(Live(icon: "sun.max.fill", text: awake.until == nil ? "Awake" : "", tint: .yellow, countdown: awake.until))
         }
         return out
     }
@@ -800,6 +837,7 @@ final class NotchModel: ObservableObject {
             switch $0 {
             case .mirror: return features.camera || features.micTest
             case .shortcuts: return features.shortcuts
+            case .tools: return features.utilities
             case .clipboard: return features.clipboard
             case .music: return features.media
             case .water: return features.water
@@ -828,6 +866,9 @@ final class NotchModel: ObservableObject {
         hotKey.setEnabled(next.hotkey)
         clipboard.setEnabled(next.clipboard)
         downloads.setEnabled(next.downloads)
+        screenshots.setEnabled(next.screenshotShelf)
+        capture.setEnabled(next.captureAlert)
+        if !next.utilities { awake.stop() }
         if !next.voice { voice.stop() }
         if !next.micTest { mic.stop() }
         if !next.lyrics { lyrics.reset() }
@@ -1147,10 +1188,15 @@ final class NotchModel: ObservableObject {
     /// Pengingat dari catatan: waktu yang terbaca (kecuali dimatikan lewat baris pratinjau) masuk ke To-do.
     @Published var noteReminderOff = false
 
+    /// Usulan waktu dari AI yang sudah disetujui pengguna; dipakai hanya bila `TimeParser` tidak menemukan apa-apa.
+    @Published var noteAIDue: Date?
+
     private func reminderFromNote(_ raw: String) -> Date? {
-        guard features.todo, !noteReminderOff, let parsed = TimeParser.parse(raw), !parsed.isPast else { return nil }
-        todo.add(raw, due: parsed.date)
-        return parsed.date
+        guard features.todo, !noteReminderOff else { return nil }
+        let parsed = TimeParser.parse(raw)
+        guard let due = parsed.map({ $0.isPast ? nil : $0.date }) ?? noteAIDue else { return nil }
+        todo.add(raw, due: due)
+        return due
     }
 
     /// Kirim catatan sebagai dokumen ke Cognify (tanpa mengganggu yang sedang terbuka di sana).

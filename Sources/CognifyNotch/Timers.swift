@@ -208,6 +208,11 @@ final class ClockTools: ObservableObject {
 /// Halaman Stopwatch & Timer: stopwatch di kiri, hitung mundur di kanan.
 struct ClockPanel: View {
     @ObservedObject var clock: ClockTools
+    /// Kolom kalimat bebas (Apple Intelligence) di atas formulir alarm.
+    var smart = false
+    @State private var request = ""
+    @State private var reply: String?
+    @State private var thinking = false
     @State private var custom = 20
     @Environment(\.snapshot) private var snapshot
 
@@ -264,6 +269,18 @@ struct ClockPanel: View {
     private var alarmColumn: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(text: L("Alarm", "Alarm"))
+            if smart {
+                TextField("Wake me at 6 on weekdays", text: $request)
+                    .textFieldStyle(.plain).font(.system(size: 11))
+                    .notchFieldBox(height: 26, radius: 13)
+                    .onSubmit(fill)
+                    .disabled(thinking)
+                if thinking {
+                    AIThinking()
+                } else if let reply {
+                    Text(reply).font(.system(size: 9.5)).foregroundStyle(Color.accent).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             FlowLayout(spacing: 6, lineSpacing: 6) {
                 HStack(spacing: Theme.Space.xs) {
                     timePart(L("Jam", "Hour"), $alarmHour, 24)
@@ -315,6 +332,28 @@ struct ClockPanel: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Hanya mengisi formulir; menyimpan alarm atau memulai hitung mundur tetap lewat tombolnya.
+    private func fill() {
+        let text = request.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, !thinking else { return }
+        thinking = true
+        Task {
+            switch await AI.clock(text) {
+            case let .alarm(hour, minute, days):
+                (alarmHour, alarmMinute, alarmDays) = (hour, minute, Set(days))
+                reply = String(format: "Set to %02d:%02d. Check it, then press +.", hour, minute)
+                request = ""
+            case let .timer(minutes):
+                custom = minutes
+                reply = "Countdown set to \(minutes) min. Press Start."
+                request = ""
+            case nil:
+                reply = "Couldn't read that. Set it by hand."
+            }
+            thinking = false
         }
     }
 

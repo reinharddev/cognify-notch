@@ -17,6 +17,8 @@ final class TrayModel: ObservableObject {
 
     @Published private(set) var items: [TrayItem] = []
     @Published var renaming: UUID?
+    /// Nama usulan yang mengisi kotak ganti nama; belum dipakai sebelum Return.
+    var suggestion: String?
 
     private let key = "tray.items"
 
@@ -150,6 +152,7 @@ struct TrayTile: View {
     let item: TrayItem
     @State private var hover = false
     @State private var draft = ""
+    @State private var thinking = false
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -165,14 +168,16 @@ struct TrayTile: View {
                         .buttonStyle(.plain).offset(x: 6, y: -6).help(L("Keluarkan dari rak", "Remove from shelf"))
                     }
                 }
-            if tray.renaming == item.id {
+            if thinking {
+                AIThinking()
+            } else if tray.renaming == item.id {
                 TextField("", text: $draft)
                     .textFieldStyle(.plain).font(.system(size: 10.5)).multilineTextAlignment(.center)
                     .focused($editing)
                     .onSubmit { commitRename() }
                     .onExitCommand { tray.renaming = nil }
                     .padding(.horizontal, 3).background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.15)))
-                    .onAppear { draft = item.name; editing = true }
+                    .onAppear { draft = tray.suggestion ?? item.name; tray.suggestion = nil; editing = true }
             } else {
                 Text(item.name).font(.system(size: 10.5)).lineLimit(2).multilineTextAlignment(.center)
                     .foregroundStyle(.white.opacity(0.85))
@@ -191,6 +196,9 @@ struct TrayTile: View {
             Button(L("Tampilkan di Finder", "Show in Finder")) { tray.reveal(item) }
             Button("AirDrop") { tray.airDrop([item]) }
             Button(L("Ganti nama", "Rename")) { tray.renaming = item.id }
+            if model.features.smart(model.features.aiFileNames), let url, DocumentText.supports(url) {
+                Button("Suggest name") { suggestName(url) }
+            }
             Divider()
             if !model.appMode {
                 Button("Save to Knowledge") { if let url { model.save(files: [url], links: [], texts: []) } }
@@ -199,6 +207,19 @@ struct TrayTile: View {
             Button(L("Keluarkan dari rak", "Remove from shelf")) { tray.remove(item) }
         }
         .help("\(item.name)\nDouble-click to open, right-click for more, drag to move.")
+    }
+
+    private func suggestName(_ url: URL) {
+        thinking = true
+        Task {
+            defer { thinking = false }
+            guard let content = DocumentText.read(url), let name = await AI.fileName(for: content) else {
+                model.show(.failed("Couldn't suggest a name for this file"))
+                return
+            }
+            tray.suggestion = name + "." + url.pathExtension
+            tray.renaming = item.id
+        }
     }
 
     private func commitRename() {

@@ -106,6 +106,8 @@ final class Preferences: ObservableObject {
     /// Notch diam (tertutup) ikut tema: warna, gradien, atau gambar yang dipilih dipakai juga di notch diam, bukan hanya panel terbuka.
     /// Di Mac berponi poni fisik tetap hitam, jadi latar terlihat di sisi kiri dan kanannya.
     @Published var idleThemed: Bool { didSet { save("prefs.idleThemed", idleThemed) } }
+    /// Pendar warna aksen di sekitar notch tertutup saat ada kegiatan.
+    @Published var idleGlow: Bool { didSet { save("prefs.idleGlow", idleGlow) } }
     /// Dock melayang (taskbar kustom). Mati sampai pengguna menyalakannya; lihat Dock.swift.
     @Published var dockEnabled: Bool { didSet { save("prefs.dockEnabled", dockEnabled) } }
     @Published var dockClock: Bool { didSet { save("prefs.dockClock", dockClock) } }
@@ -260,6 +262,7 @@ final class Preferences: ObservableObject {
         lyricActiveHex = d?.string(forKey: "prefs.lyricActiveHex") ?? ""
         lyricIdleHex = d?.string(forKey: "prefs.lyricIdleHex") ?? ""
         idleThemed = d?.object(forKey: "prefs.idleThemed") as? Bool ?? true
+        idleGlow = d?.bool(forKey: "prefs.idleGlow") ?? false
         dockEnabled = d?.bool(forKey: "prefs.dockEnabled") ?? false
         dockClock = d?.object(forKey: "prefs.dockClock") as? Bool ?? true
         dockIconSize = min(Double(DockMetrics.iconMax), max(Double(DockMetrics.iconMin), d?.object(forKey: "prefs.dockIconSize") as? Double ?? 40))
@@ -369,6 +372,15 @@ struct FeatureToggle: Identifiable {
         FeatureToggle(key: \.devices, defaultsKey: "feature.devices",
                       title: { L("AirPods & headphone", "AirPods & headphones") },
                       hint: { L("Nama dan sisa baterai saat tersambung.", "Name and battery level when they connect.") }),
+        FeatureToggle(key: \.utilities, defaultsKey: "feature.utilities",
+                      title: { L("Halaman Alat", "Tools page") },
+                      hint: { L("Jaga Mac menyala, salin teks dari layar, ambil warna, bisukan mikrofon.", "Keep the Mac awake, copy text from the screen, pick a color, mute the mic.") }),
+        FeatureToggle(key: \.screenshotShelf, defaultsKey: "feature.screenshotShelf",
+                      title: { L("Screenshot masuk rak", "Screenshots go to the shelf") },
+                      hint: { L("Screenshot baru otomatis muncul di rak. macOS meminta izin folder.", "New screenshots show up on the shelf. macOS asks for folder access.") }),
+        FeatureToggle(key: \.captureAlert, defaultsKey: "feature.captureAlert",
+                      title: { L("Tanda mikrofon dan kamera", "Mic and camera indicator") },
+                      hint: { L("Notch memberi tahu saat ada app yang memakai mikrofon atau kamera.", "The notch shows when any app is using the mic or camera.") }),
         FeatureToggle(key: \.downloads, defaultsKey: "feature.downloads",
                       title: { L("Progres unduhan", "Download progress") },
                       hint: { L("Pantau file yang lagi diunduh ke folder Unduhan.", "Keep an eye on files downloading to your Downloads folder.") }),
@@ -413,6 +425,33 @@ struct FeatureToggle: Identifiable {
                       title: { L("Notifikasi app lain", "Other apps' notifications") },
                       hint: { L("Notifikasi WhatsApp, Discord, dan app pilihanmu muncul di notch. Dibaca dari Pusat Notifikasi di Mac ini, jadi perlu Akses Disk Penuh. Isinya tidak disimpan dan tidak dikirim ke mana pun.",
                                 "See WhatsApp, Discord and any apps you pick right in the notch. They're read from Notification Center on this Mac, so Full Disk Access is needed. Nothing is stored or sent anywhere.") }),
+        FeatureToggle(key: \.ai, defaultsKey: "feature.ai",
+                      title: { L("Apple Intelligence", "Apple Intelligence") },
+                      hint: { L("Model bawaan macOS, jalan di Mac ini. Hasilnya usulan yang kamu setujui dulu.", "The model built into macOS, running on this Mac. It only suggests; you decide.") }),
+        FeatureToggle(key: \.aiReminders, defaultsKey: "feature.aiReminders",
+                      title: { L("Usulan pengingat", "Reminder suggestions") },
+                      hint: { L("Untuk catatan cepat dan tugas yang waktunya tidak terbaca, mis. \"setelah makan malam\". Perlu Daftar tugas.", "For quick notes and tasks like \"after dinner\" that the usual reader misses. Needs To-do list.") }),
+        FeatureToggle(key: \.aiAlarms, defaultsKey: "feature.aiAlarms",
+                      title: { L("Alarm dan timer dari kalimat", "Alarms and timers from a sentence") },
+                      hint: { L("Mengisi formulirnya saja; kamu yang menyimpan. Perlu Stopwatch & hitung mundur.", "Fills in the form; you save it. Needs Stopwatch & countdowns.") }),
+        FeatureToggle(key: \.aiBreakdown, defaultsKey: "feature.aiBreakdown",
+                      title: { L("Pecah tugas", "Break down tasks") },
+                      hint: { L("Tombol di tiap tugas yang mengusulkan langkah-langkah kecil.", "A button on each task that suggests smaller steps.") }),
+        FeatureToggle(key: \.aiNotes, defaultsKey: "feature.aiNotes",
+                      title: { L("Catatan dan hasil dikte", "Notes and dictation") },
+                      hint: { L("Ringkas, beri judul, rapikan, jadikan checklist, atau ambil tugas. Catatan asli tidak diubah.", "Summarize, title, tidy up, make a checklist or pull out to-dos. The original note stays as it is.") }),
+        FeatureToggle(key: \.aiMath, defaultsKey: "feature.aiMath",
+                      title: { L("Hitungan berbentuk kalimat", "Math from a sentence") },
+                      hint: { L("AI menyusun rumus, kalkulator yang menghitung. Perlu Kalkulator di catatan cepat.", "AI writes the formula, the calculator does the math. Needs Calculator in quick note.") }),
+        FeatureToggle(key: \.aiEvents, defaultsKey: "feature.aiEvents",
+                      title: { L("Acara kalender dari catatan", "Calendar events from notes") },
+                      hint: { L("Tombol di catatan yang menyiapkan acara. Disimpan hanya setelah kamu setujui. Perlu Kalender.", "A button on a note that drafts an event. Saved only after you approve it. Needs Calendar.") }),
+        FeatureToggle(key: \.aiSummary, defaultsKey: "feature.aiSummary",
+                      title: { L("Ringkasan hari", "Day brief") },
+                      hint: { L("Tombol di agenda yang merangkum acara dan tugas hari ini dan besok.", "A button on the agenda that sums up events and tasks for today and tomorrow.") }),
+        FeatureToggle(key: \.aiFileNames, defaultsKey: "feature.aiFileNames",
+                      title: { L("Usulan nama file di rak", "File name ideas on the shelf") },
+                      hint: { L("Klik kanan dokumen. Isinya dibaca di Mac ini, dan nama baru dipakai setelah kamu tekan Return.", "Right-click a document. It is read on this Mac, and the new name applies when you press Return.") }),
         FeatureToggle(key: \.hotkey, defaultsKey: "feature.hotkey",
                       title: { L("Buka pakai pintasan keyboard", "Open with a keyboard shortcut") },
                       hint: { L("Tutup lagi dengan Esc atau klik di luar notch.", "Press Esc or click outside to close it.") }),
