@@ -1,5 +1,9 @@
 # Cognify Notch
 
+> **Catatan (2026-12-13):** Cognify kini bagian dari Nusaforma Technologies ([cognify.nusaforma.com](https://cognify.nusaforma.com)). Kode sumber versi sampai 1.4.0 berlisensi AGPL-3.0 dan tetap tersedia di repo ini beserta tag rilisnya. **Versi berikutnya tidak dipublikasikan kodenya.** Repo ini tetap menjadi tempat rilis dan pembaruan app. Versi yang sudah dirilis tidak berubah lisensinya.
+>
+> **Note:** Source code up to version 1.4.0 is licensed under AGPL-3.0 and stays available in this repository and its release tags. **Later versions are not published as source.** This repository remains the home of releases and app updates; the license of versions already released does not change.
+
 Notch ala Dynamic Island untuk MacBook: arahkan kursor ke notch, lalu notch membuka panel berisi lagu yang sedang diputar, agenda dan rapat, catatan cepat dan rekam suara, riwayat clipboard, tray file, timer belajar, cermin kamera, dan pintasan. Antarmuka app berbahasa Inggris. Semua berjalan di Mac kamu; tidak ada akun dan tidak ada data yang dikirim ke pembuatnya.
 
 **[Unduh versi terbaru (DMG)](https://github.com/reinharddev/cognify-notch/releases/latest)** · macOS 13 atau lebih baru · Apple Silicon dan Intel
